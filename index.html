@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyDiet Plan - Προσωπικό Ημερολόγιο Διατροφής & Στόχων</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        emerald: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            200: '#a7f3d0',
+                            300: '#6ee7b7',
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        /* Προσαρμοσμένες μπάρες κύλισης */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .tab-active {
+            border-bottom: 3px solid #059669;
+            color: #059669;
+            font-weight: 600;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Ειδοποιήσεις (Αντί για alert) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Modal Επιβεβαίωσης / Εισαγωγής -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 animate-fade-in">
+            <h3 id="modal-title" class="text-lg font-bold text-slate-800 mb-2">Επιβεβαίωση</h3>
+            <p id="modal-message" class="text-slate-600 text-sm mb-4">Είστε σίγουροι;</p>
+            <div id="modal-input-container" class="mb-4 hidden">
+                <input type="datetime-local" id="modal-datetime-input" class="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+            <div class="flex justify-end gap-2">
+                <button id="modal-cancel-btn" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-medium text-sm transition">Ακύρωση</button>
+                <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm transition">Επιβεβαίωση</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Κεφαλίδα (Header) -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo & Τίτλος -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-200">
+                    <i data-lucide="leaf" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-extrabold tracking-tight text-slate-800 leading-none">MyDiet <span class="text-emerald-600">Plan</span></h1>
+                    <p class="text-xs text-slate-500 mt-0.5">Ημερολόγιο Διατροφής, Στόχων & Αποχής</p>
+                </div>
+            </div>
+
+            <!-- Εργαλεία Backup (Export / Import) -->
+            <div class="flex items-center gap-2">
+                <button onclick="exportData()" title="Εξαγωγή Αντιγράφου Ασφαλείας (JSON)" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span class="hidden sm:inline">Backup</span>
+                </button>
+                <label title="Επαναφορά Δεδομένων από Αρχείο JSON" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+                    <i data-lucide="upload" class="w-3.5 h-3.5 text-blue-600"></i>
+                    <span class="hidden sm:inline">Επαναφορά</span>
+                    <input type="file" id="import-file" accept=".json" class="hidden" onchange="importData(event)">
+                </label>
+            </div>
+        </div>
+
+        <!-- Πλοήγηση Καρτελών (Navigation Tabs) -->
+        <nav class="max-w-6xl mx-auto px-2 sm:px-4 flex overflow-x-auto no-scrollbar">
+            <button onclick="switchTab('daily')" id="tab-daily" class="tab-btn tab-active flex items-center gap-2 px-4 py-3 text-sm whitespace-nowrap transition">
+                <i data-lucide="utensils" class="w-4 h-4"></i>
+                <span>Σήμερα & Καταγραφή</span>
+            </button>
+            <button onclick="switchTab('weekly')" id="tab-weekly" class="tab-btn flex items-center gap-2 px-4 py-3 text-sm text-slate-600 hover:text-emerald-600 whitespace-nowrap transition">
+                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                <span>Εβδομάδα & Στατιστικά</span>
+            </button>
+            <button onclick="switchTab('streaks')" id="tab-streaks" class="tab-btn flex items-center gap-2 px-4 py-3 text-sm text-slate-600 hover:text-emerald-600 whitespace-nowrap transition">
+                <i data-lucide="flame" class="w-4 h-4"></i>
+                <span>Αποχή από Είδη</span>
+            </button>
+            <button onclick="switchTab('monthly')" id="tab-monthly" class="tab-btn flex items-center gap-2 px-4 py-3 text-sm text-slate-600 hover:text-emerald-600 whitespace-nowrap transition">
+                <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                <span>Μηνιαίο Πλάνο & Στόχοι</span>
+            </button>
+        </nav>
+    </header>
+
+    <!-- Κύριο Περιεχόμενο -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- ===================================================================== -->
+        <!-- ΚΑΡΤΕΛΑ 1: ΣΗΜΕΡΑ & ΚΑΤΑΓΡΑΦΗ                                          -->
+        <!-- ===================================================================== -->
+        <section id="view-daily" class="tab-view animate-fade-in space-y-6">
+            
+            <!-- Μπάρα Επιλογής Ημερομηνίας & Κατάστασης Ημέρας -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4">
+                <!-- Επιλογέας Ημερομηνίας -->
+                <div class="flex items-center gap-2 w-full md:w-auto justify-between md:justify-start">
+                    <button onclick="changeDate(-1)" class="p-2.5 rounded-xl bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 transition" title="Προηγούμενη μέρα">
+                        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="current-date-picker" onchange="selectDate(this.value)" class="px-3 py-2 border border-slate-200 rounded-xl font-semibold text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button onclick="goToToday()" class="px-3 py-2 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl transition">Σήμερα</button>
+                    </div>
+                    <button onclick="changeDate(1)" class="p-2.5 rounded-xl bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 transition" title="Επόμενη μέρα">
+                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Κατάσταση Ημέρας (Τηρήθηκε / Μέρα OFF / Εκτός) -->
+                <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-center md:justify-end">
+                    <span class="text-xs font-medium text-slate-500 mr-1">Κατάσταση ημέρας:</span>
+                    <button onclick="setDayStatus('on_track')" id="status-btn-on_track" class="status-pill px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i> Τηρήθηκε
+                    </button>
+                    <button onclick="setDayStatus('off_day')" id="status-btn-off_day" class="status-pill px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5">
+                        <i data-lucide="party-popper" class="w-4 h-4"></i> Μέρα OFF
+                    </button>
+                    <button onclick="setDayStatus('off_track')" id="status-btn-off_track" class="status-pill px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5">
+                        <i data-lucide="x-circle" class="w-4 h-4"></i> Εκτός
+                    </button>
+                </div>
+            </div>
+
+            <!-- Banner Μέρα OFF (εμφανίζεται μόνο όταν επιλεγεί Μέρα OFF) -->
+            <div id="off-day-banner" class="hidden bg-gradient-to-r from-purple-600 to-indigo-600 text-white p-4 rounded-2xl shadow-md flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="p-2 bg-white/20 rounded-xl">
+                        <i data-lucide="sparkles" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base">Σήμερα είναι Μέρα OFF (Ελεύθερη Μέρα)!</h3>
+                        <p class="text-xs text-purple-100">Απόλαυσε το γεύμα σου χωρίς τύψεις και αύριο επιστρέφουμε δυναμικά στο πρόγραμμα.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ημερήσια Σύνοψη & Μπάρες Προόδου -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Θερμίδες -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Θερμίδες</p>
+                            <h3 class="text-2xl font-extrabold text-slate-800 mt-0.5"><span id="sum-calories">0</span> <span class="text-sm font-normal text-slate-500">/ <span id="goal-calories-display">2000</span> kcal</span></h3>
+                        </div>
+                        <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+                            <i data-lucide="flame" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
+                        <div id="bar-calories" class="bg-emerald-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="rem-calories" class="text-xs text-slate-500 mt-2">Υπόλοιπο: 2000 kcal</p>
+                </div>
+
+                <!-- Πρωτεΐνη -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Πρωτεΐνη</p>
+                            <h3 class="text-2xl font-extrabold text-slate-800 mt-0.5"><span id="sum-protein">0</span> <span class="text-sm font-normal text-slate-500">/ <span id="goal-protein-display">150</span> g</span></h3>
+                        </div>
+                        <div class="p-2 bg-blue-50 text-blue-600 rounded-xl">
+                            <i data-lucide="beef" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
+                        <div id="bar-protein" class="bg-blue-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="rem-protein" class="text-xs text-slate-500 mt-2">Υπόλοιπο: 150 g</p>
+                </div>
+
+                <!-- Υδατάνθρακες -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Υδατάνθρακες</p>
+                            <h3 class="text-2xl font-extrabold text-slate-800 mt-0.5"><span id="sum-carbs">0</span> <span class="text-sm font-normal text-slate-500">/ <span id="goal-carbs-display">200</span> g</span></h3>
+                        </div>
+                        <div class="p-2 bg-amber-50 text-amber-600 rounded-xl">
+                            <i data-lucide="wheat" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
+                        <div id="bar-carbs" class="bg-amber-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="rem-carbs" class="text-xs text-slate-500 mt-2">Υπόλοιπο: 200 g</p>
+                </div>
+
+                <!-- Λιπαρά -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Λιπαρά</p>
+                            <h3 class="text-2xl font-extrabold text-slate-800 mt-0.5"><span id="sum-fat">0</span> <span class="text-sm font-normal text-slate-500">/ <span id="goal-fat-display">65</span> g</span></h3>
+                        </div>
+                        <div class="p-2 bg-rose-50 text-rose-600 rounded-xl">
+                            <i data-lucide="droplets" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mt-3">
+                        <div id="bar-fat" class="bg-rose-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <p id="rem-fat" class="text-xs text-slate-500 mt-2">Υπόλοιπο: 65 g</p>
+                </div>
+            </div>
+
+            <!-- Κύριο Πλέγμα Καταγραφής: Αριστερά Φόρμα, Δεξιά Λίστα & Σχόλια -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Φόρμα Προσθήκης / Επεξεργασίας Γεύματος -->
+                <div class="lg:col-span-5 space-y-6">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 id="meal-form-title" class="text-base font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="plus-circle" class="w-5 h-5 text-emerald-600"></i>
+                                <span>Καταγραφή Γεύματος</span>
+                            </h2>
+                            <button id="cancel-edit-btn" onclick="resetMealForm()" class="hidden text-xs text-rose-600 hover:underline font-medium">Ακύρωση επεξεργασίας</button>
+                        </div>
+
+                        <form id="meal-form" onsubmit="handleMealSubmit(event)" class="space-y-4">
+                            <input type="hidden" id="edit-meal-id" value="">
+                            
+                            <div class="grid grid-cols-3 gap-3">
+                                <div class="col-span-1">
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Ώρα</label>
+                                    <input type="time" id="meal-time" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div class="col-span-2">
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Τι έφαγες;</label>
+                                    <input type="text" id="meal-name" required placeholder="π.χ. Κοτόπουλο στήθος με ρύζι" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Θερμίδες *</label>
+                                    <input type="number" id="meal-calories" required min="0" step="1" placeholder="kcal" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-blue-600 mb-1">Πρωτεΐνη (g)</label>
+                                    <input type="number" id="meal-protein" min="0" step="0.1" placeholder="0" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-amber-600 mb-1">Υδατ/κες (g)</label>
+                                    <input type="number" id="meal-carbs" min="0" step="0.1" placeholder="0" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-rose-600 mb-1">Λιπαρά (g)</label>
+                                    <input type="number" id="meal-fat" min="0" step="0.1" placeholder="0" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">
+                                </div>
+                            </div>
+
+                            <button type="submit" id="meal-submit-btn" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-sm shadow-emerald-200 transition flex items-center justify-center gap-2">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                                <span>Προσθήκη στο Ημερολόγιο</span>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Ημερήσια Σχόλια & Σημειώσεις -->
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2 mb-3">
+                            <i data-lucide="notebook-pen" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Σχόλια & Αξιολόγηση Ημέρας</span>
+                        </h3>
+                        <textarea id="daily-notes" rows="4" placeholder="Γράψε πώς πήγε η μέρα σου... (π.χ. Τήρησα το πρόγραμμα 100%, ήπια 2.5L νερό, πείνασα λίγο το βράδυ)" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"></textarea>
+                        <div class="flex justify-end mt-2">
+                            <button onclick="saveDailyNotes()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+                                <i data-lucide="save" class="w-3.5 h-3.5"></i> Αποθήκευση Σχολίων
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Λίστα Γευμάτων της Ημέρας -->
+                <div class="lg:col-span-7">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 h-full flex flex-col">
+                        <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
+                            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="clock" class="w-5 h-5 text-emerald-600"></i>
+                                <span>Γεύματα Ημέρας (<span id="meal-count">0</span>)</span>
+                            </h2>
+                            <span id="formatted-date-label" class="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1 rounded-full"></span>
+                        </div>
+
+                        <div id="meals-list" class="space-y-3 flex-1 overflow-y-auto max-h-[540px] pr-1">
+                            <!-- Τα γεύματα θα προστεθούν δυναμικά εδώ -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ΚΑΡΤΕΛΑ 2: ΕΒΔΟΜΑΔΑ & ΣΤΑΤΙΣΤΙΚΑ                                       -->
+        <!-- ===================================================================== -->
+        <section id="view-weekly" class="tab-view hidden animate-fade-in space-y-6">
+            
+            <!-- Επικεφαλίδα & Πλοήγηση Εβδομάδας -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">Εβδομαδιαίος Απολογισμός</h2>
+                    <p id="week-range-label" class="text-xs text-slate-500">Δευτέρα - Κυριακή</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="changeWeek(-1)" class="p-2 rounded-xl bg-slate-100 hover:bg-emerald-100 text-slate-700 transition">
+                        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                    </button>
+                    <button onclick="resetToCurrentWeek()" class="px-3 py-2 text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl transition">Τρέχουσα Εβδομάδα</button>
+                    <button onclick="changeWeek(1)" class="p-2 rounded-xl bg-slate-100 hover:bg-emerald-100 text-slate-700 transition">
+                        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Κάρτες Εβδομαδιαίων Αθροισμάτων & Μέσων Όρων -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <p class="text-xs font-semibold text-slate-400 uppercase">Σύνολο Θερμίδων (7ημ.)</p>
+                    <h3 class="text-2xl font-extrabold text-slate-800 mt-1"><span id="week-total-cal">0</span> <span class="text-sm font-normal text-slate-500">kcal</span></h3>
+                    <p class="text-xs text-emerald-600 font-medium mt-2">Μ.Ο. Ημέρας: <span id="week-avg-cal">0</span> kcal</p>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <p class="text-xs font-semibold text-slate-400 uppercase">Σύνολο Πρωτεΐνης</p>
+                    <h3 class="text-2xl font-extrabold text-blue-600 mt-1"><span id="week-total-pro">0</span> <span class="text-sm font-normal text-slate-500">g</span></h3>
+                    <p class="text-xs text-slate-600 font-medium mt-2">Μ.Ο. Ημέρας: <span id="week-avg-pro">0</span> g</p>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <p class="text-xs font-semibold text-slate-400 uppercase">Σύνολο Υδατανθράκων</p>
+                    <h3 class="text-2xl font-extrabold text-amber-600 mt-1"><span id="week-total-carb">0</span> <span class="text-sm font-normal text-slate-500">g</span></h3>
+                    <p class="text-xs text-slate-600 font-medium mt-2">Μ.Ο. Ημέρας: <span id="week-avg-carb">0</span> g</p>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <p class="text-xs font-semibold text-slate-400 uppercase">Τήρηση Προγράμματος</p>
+                    <div class="flex items-center gap-3 mt-1.5">
+                        <span class="px-2.5 py-1 bg-emerald-100 text-emerald-800 rounded-lg text-xs font-bold"><span id="week-ontrack-count">0</span> Τηρήθηκαν</span>
+                        <span class="px-2.5 py-1 bg-purple-100 text-purple-800 rounded-lg text-xs font-bold"><span id="week-offday-count">0</span> OFF</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-2">Εκτός προγράμματος: <span id="week-offtrack-count">0</span> μέρες</p>
+                </div>
+            </div>
+
+            <!-- Αναλυτικός Πίνακας 7 Ημερών -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="p-5 border-b border-slate-100">
+                    <h3 class="text-base font-bold text-slate-800">Ανάλυση ανά Ημέρα Εβδομάδας</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-200">
+                                <th class="py-3 px-4 font-semibold">Ημέρα</th>
+                                <th class="py-3 px-4 font-semibold">Κατάσταση</th>
+                                <th class="py-3 px-4 font-semibold">Θερμίδες</th>
+                                <th class="py-3 px-4 font-semibold">Πρωτεΐνη</th>
+                                <th class="py-3 px-4 font-semibold">Υδατ/κες</th>
+                                <th class="py-3 px-4 font-semibold">Λιπαρά</th>
+                                <th class="py-3 px-4 font-semibold text-right">Ενέργεια</th>
+                            </tr>
+                        </thead>
+                        <tbody id="weekly-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Γραμμές εβδομάδας -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ΚΑΡΤΕΛΑ 3: ΑΠΟΧΗ ΑΠΟ ΕΙΔΗ (STREAKS)                                   -->
+        <!-- ===================================================================== -->
+        <section id="view-streaks" class="tab-view hidden animate-fade-in space-y-6">
+            
+            <!-- Επικεφαλίδα & Προσθήκη Νέου Είδους -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="shield-check" class="w-6 h-6 text-emerald-600"></i>
+                        <span>Μετρητής Αποχής από Πειρασμούς</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">Παρακολούθησε πόσο καιρό έχεις μείνει μακριά από ζάχαρη, γλυκά, αναψυκτικά, σνακ κ.ά.</p>
+                </div>
+
+                <form onsubmit="addNewStreak(event)" class="flex w-full md:w-auto gap-2">
+                    <input type="text" id="new-streak-name" required placeholder="Νέο είδος (π.χ. Fast Food)" class="flex-1 md:w-56 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition flex items-center gap-1.5 whitespace-nowrap">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Προσθήκη
+                    </button>
+                </form>
+            </div>
+
+            <!-- Πλέγμα Καρτών Αποχής -->
+            <div id="streaks-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Οι κάρτες αποχής θα εμφανίζονται δυναμικά -->
+            </div>
+
+        </section>
+
+        <!-- ===================================================================== -->
+        <!-- ΚΑΡΤΕΛΑ 4: ΜΗΝΙΑΙΟ ΠΛΑΝΟ, ΣΤΟΧΟΣ ΚΙΛΩΝ & ΓΕΝΙΚΟ ΠΡΟΓΡΑΜΜΑ              -->
+        <!-- ===================================================================== -->
+        <section id="view-monthly" class="tab-view hidden animate-fade-in space-y-6">
+            
+            <!-- Ενότητα 1: Στόχος Κιλών & Ημερήσιοι Στόχοι Μακροθρεπτικών -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Κάρτα Βάρους & Προόδου Κιλών -->
+                <div class="lg:col-span-6 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="scale" class="w-5 h-5 text-emerald-600"></i>
+                        <span>Στόχος Κιλών & Παρακολούθηση Βάρους</span>
+                    </h2>
+
+                    <div class="grid grid-cols-3 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-100 text-center">
+                        <div>
+                            <p class="text-[11px] font-semibold text-slate-400 uppercase">Αρχικό Βάρος</p>
+                            <p class="text-lg font-extrabold text-slate-700 mt-0.5"><span id="disp-start-weight">--</span> kg</p>
+                        </div>
+                        <div class="border-x border-slate-200">
+                            <p class="text-[11px] font-semibold text-emerald-600 uppercase">Τρέχον Βάρος</p>
+                            <p class="text-xl font-extrabold text-emerald-600 mt-0.5"><span id="disp-current-weight">--</span> kg</p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] font-semibold text-slate-400 uppercase">Στόχος Κιλών</p>
+                            <p class="text-lg font-extrabold text-slate-700 mt-0.5"><span id="disp-target-weight">--</span> kg</p>
+                        </div>
+                    </div>
+
+                    <!-- Μπάρα Προόδου Κιλών -->
+                    <div>
+                        <div class="flex justify-between text-xs font-medium text-slate-600 mb-1.5">
+                            <span id="weight-diff-text">Διαφορά: -- kg</span>
+                            <span id="weight-percent-text">0%</span>
+                        </div>
+                        <div class="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
+                            <div id="weight-progress-bar" class="bg-gradient-to-r from-emerald-500 to-teal-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Φόρμα Ενημέρωσης Βάρους -->
+                    <form onsubmit="saveWeightSettings(event)" class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Αρχικό (kg)</label>
+                            <input type="number" step="0.1" id="input-start-weight" required class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Τρέχον (kg)</label>
+                            <input type="number" step="0.1" id="input-current-weight" required class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Στόχος (kg)</label>
+                            <input type="number" step="0.1" id="input-target-weight" required class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm">
+                        </div>
+                        <div class="col-span-3 mt-1">
+                            <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">
+                                Ενημέρωση Βάρους & Καταγραφή Ζύγισης
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Ιστορικό Ζυγίσεων -->
+                    <div class="pt-2">
+                        <p class="text-xs font-semibold text-slate-500 mb-2">Πρόσφατες Ζυγίσεις:</p>
+                        <div id="weight-history-list" class="flex flex-wrap gap-2 max-h-24 overflow-y-auto">
+                            <!-- Badges ζυγίσεων -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Κάρτα Ημερήσιων Στόχων Θερμίδων & Macros -->
+                <div class="lg:col-span-6 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2 mb-4">
+                            <i data-lucide="target" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Ημερήσιοι Στόχοι Διατροφής</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 mb-4">Όρισε τους ημερήσιους στόχους σου ώστε η εφαρμογή να υπολογίζει αυτόματα τα υπόλοιπα και τις μπάρες προόδου.</p>
+
+                        <form id="macro-goals-form" onsubmit="saveMacroGoals(event)" class="space-y-3">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Στόχος Θερμίδων (kcal)</label>
+                                    <input type="number" id="goal-cal-input" required min="500" max="10000" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-blue-600 mb-1">Στόχος Πρωτεΐνης (g)</label>
+                                    <input type="number" id="goal-pro-input" required min="10" max="500" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-amber-600 mb-1">Στόχος Υδατανθράκων (g)</label>
+                                    <input type="number" id="goal-carb-input" required min="0" max="1000" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-rose-600 mb-1">Στόχος Λιπαρών (g)</label>
+                                    <input type="number" id="goal-fat-input" required min="0" max="500" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl transition mt-2">
+                                Αποθήκευση Ημερήσιων Στόχων
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="mt-4 p-3 bg-emerald-50 rounded-xl border border-emerald-100 text-xs text-emerald-800 flex items-center gap-2">
+                        <i data-lucide="info" class="w-4 h-4 shrink-0 text-emerald-600"></i>
+                        <span>Tip: 1g πρωτεΐνης = 4 kcal, 1g υδατάνθρακα = 4 kcal, 1g λιπαρών = 9 kcal.</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Ενότητα 2: Μηνιαίο Ημερολόγιο Τήρησης Προγράμματος -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="calendar-check-2" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Μηνιαίο Ημερολόγιο Τήρησης</span>
+                        </h2>
+                        <p class="text-xs text-slate-500">Κάνε κλικ σε οποιαδήποτε μέρα για να δεις ή να επεξεργαστείς τα γεύματα και τα σχόλιά της.</p>
+                    </div>
+
+                    <!-- Πλοήγηση Μήνα -->
+                    <div class="flex items-center gap-3">
+                        <button onclick="changeMonth(-1)" class="p-2 rounded-xl bg-slate-100 hover:bg-emerald-100 text-slate-700 transition">
+                            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                        </button>
+                        <span id="calendar-month-year" class="text-sm font-bold text-slate-800 min-w-[140px] text-center">Δεκέμβριος 2026</span>
+                        <button onclick="changeMonth(1)" class="p-2 rounded-xl bg-slate-100 hover:bg-emerald-100 text-slate-700 transition">
+                            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Υπόμνημα Χρωμάτων & Μηνιαία Στατιστικά -->
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100 text-xs">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Τηρήθηκε (<strong id="month-stat-ontrack">0</strong>)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-purple-500 inline-block"></span> Μέρα OFF (<strong id="month-stat-offday">0</strong>)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span> Εκτός (<strong id="month-stat-offtrack">0</strong>)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-200 inline-block"></span> Χωρίς σήμανση</span>
+                    </div>
+                </div>
+
+                <!-- Ημέρες Εβδομάδας -->
+                <div class="grid grid-cols-7 gap-1.5 sm:gap-2 text-center text-xs font-bold text-slate-400 mb-2">
+                    <div>ΔΕΥ</div>
+                    <div>ΤΡΙ</div>
+                    <div>ΤΕΤ</div>
+                    <div>ΠΕΜ</div>
+                    <div>ΠΑΡ</div>
+                    <div>ΣΑΒ</div>
+                    <div>ΚΥΡ</div>
+                </div>
+
+                <!-- Πλέγμα Ημερών Μήνα -->
+                <div id="monthly-calendar-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2">
+                    <!-- Κελιά ημερών -->
+                </div>
+            </div>
+
+            <!-- Ενότητα 3: Γενικό Πρόγραμμα Διατροφής & Κανόνες -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="file-text" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Το Βασικό μου Πρόγραμμα Διατροφής & Σημειώσεις</span>
+                        </h2>
+                        <p class="text-xs text-slate-500">Κατάγραψε εδώ το πλάνο διατροφής σου, επιτρεπόμενα γεύματα ή κανόνες που θέλεις να τηρείς.</p>
+                    </div>
+                    <button onclick="saveMasterPlan()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="save" class="w-4 h-4"></i> Αποθήκευση Πλάνου
+                    </button>
+                </div>
+                <textarea id="master-diet-plan" rows="6" placeholder="Π.χ.&#10;• Πρωινό (08:30): Βρώμη με γάλα αμυγδάλου ή 3 αυγά βραστά&#10;• Δεκατιανό (11:30): 1 φρούτο + 10 αμύγδαλα&#10;• Μεσημεριανό (14:30): 180γρ κοτόπουλο/ψάρι + σαλάτα + 100γρ ρύζι/πατάτα&#10;• Βραδινό (20:30): Γιαούρτι 2% ή σαλάτα με τόνο&#10;• Κανόνες: Όχι ζάχαρη, 2.5 λίτρα νερό τη μέρα, 1 Μέρα OFF την εβδομάδα." class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Υποσέλιδο -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p><strong>MyDiet Plan</strong> — Όλα τα δεδομένα αποθηκεύονται τοπικά στον περιηγητή σου.</p>
+            <p>Συνέπεια • Ισορροπία • Πρόοδος</p>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT LOGIC                                                      -->
+    <!-- ===================================================================== -->
+    <script>
+        // --- ΚΛΕΙΔΙ ΑΠΟΘΗΚΕΥΣΗΣ ΣΤΟ LOCALSTORAGE ---
+        const STORAGE_KEY = 'mydiet_plan_v1_data';
+
+        // --- ΑΡΧΙΚΗ ΔΟΜΗ ΔΕΔΟΜΕΝΩΝ ---
+        const defaultData = {
+            goals: {
+                calories: 2000,
+                protein: 150,
+                carbs: 200,
+                fat: 65
+            },
+            weight: {
+                start: 85.0,
+                current: 85.0,
+                target: 75.0,
+                history: [] // { date: 'YYYY-MM-DD', weight: 85.0 }
+            },
+            days: {
+                // 'YYYY-MM-DD': { meals: [{id, time, name, calories, protein, carbs, fat}], status: 'on_track'|'off_day'|'off_track'|null, notes: '' }
+            },
+            streaks: [
+                { id: 's1', name: 'Ζάχαρη', startDate: new Date().toISOString() },
+                { id: 's2', name: 'Γλυκά', startDate: new Date().toISOString() },
+                { id: 's3', name: 'Αναψυκτικά', startDate: new Date().toISOString() },
+                { id: 's4', name: 'Πατατάκια / Γαριδάκια', startDate: new Date().toISOString() }
+            ],
+            masterPlan: ''
+        };
+
+        let appData = loadData();
+        let selectedDate = getTodayStr();
+        let currentWeekOffset = 0; // 0 = τρέχουσα εβδομάδα
+        let currentCalendarDate = new Date(); // Για την προβολή μήνα
+
+        // --- ΒΟΗΘΗΤΙΚΕΣ ΣΥΝΑΡΤΗΣΕΙΣ ΗΜΕΡΟΜΗΝΙΑΣ ---
+        function getTodayStr() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            return new Date(now - offset).toISOString().split('T')[0];
+        }
+
+        function formatDateGreek(dateStr) {
+            const [y, m, d] = dateStr.split('-');
+            const dateObj = new Date(y, m - 1, d);
+            const days = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
+            const months = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
+            return `${days[dateObj.getDay()]}, ${parseInt(d)} ${months[dateObj.getMonth()]} ${y}`;
+        }
+
+        function getCurrentTimeStr() {
+            const now = new Date();
+            return now.toTimeString().slice(0, 5);
+        }
+
+        // --- ΔΙΑΧΕΙΡΙΣΗ LOCALSTORAGE ---
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return JSON.parse(JSON.stringify(defaultData));
+                const parsed = JSON.parse(raw);
+                return {
+                    ...defaultData,
+                    ...parsed,
+                    goals: { ...defaultData.goals, ...(parsed.goals || {}) },
+                    weight: { ...defaultData.weight, ...(parsed.weight || {}) }
+                };
+            } catch (e) {
+                console.error('Σφάλμα φόρτωσης δεδομένων:', e);
+                return JSON.parse(JSON.stringify(defaultData));
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            } catch (e) {
+                showToast('Σφάλμα αποθήκευσης δεδομένων!', 'error');
+            }
+        }
+
+        // --- TOAST ΕΙΔΟΠΟΙΗΣΕΙΣ ---
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-800';
+            toast.className = `${bgClass} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 animate-fade-in pointer-events-auto`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- CUSTOM MODAL (Αντί για confirm / prompt) ---
+        function openModal({ title, message, showDateInput = false, defaultDateValue = '', onConfirm }) {
+            const modal = document.getElementById('custom-modal');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            
+            const inputContainer = document.getElementById('modal-input-container');
+            const dateInput = document.getElementById('modal-datetime-input');
+            
+            if (showDateInput) {
+                inputContainer.classList.remove('hidden');
+                dateInput.value = defaultDateValue;
+            } else {
+                inputContainer.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const cancelBtn = document.getElementById('modal-cancel-btn');
+            const confirmBtn = document.getElementById('modal-confirm-btn');
+
+            const close = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            cancelBtn.onclick = close;
+            confirmBtn.onclick = () => {
+                const val = showDateInput ? dateInput.value : null;
+                close();
+                if (onConfirm) onConfirm(val);
+            };
+        }
+
+        // --- ΕΝΑΛΛΑΓΗ ΚΑΡΤΕΛΩΝ (TABS) ---
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-slate-600');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.classList.add('tab-active');
+            activeBtn.classList.remove('text-slate-600');
+
+            if (tabName === 'daily') renderDailyView();
+            if (tabName === 'weekly') renderWeeklyView();
+            if (tabName === 'streaks') renderStreaksView();
+            if (tabName === 'monthly') renderMonthlyView();
+            
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // ΕΝΟΤΗΤΑ 1: ΚΑΘΗΜΕΡΙΝΗ ΚΑΤΑΓΡΑΦΗ & ΥΠΟΛΟΓΙΣΜΟΙ
+        // =====================================================================
+        function ensureDayExists(dateStr) {
+            if (!appData.days[dateStr]) {
+                appData.days[dateStr] = {
+                    meals: [],
+                    status: null,
+                    notes: ''
+                };
+            }
+            return appData.days[dateStr];
+        }
+
+        function selectDate(dateStr) {
+            if (!dateStr) return;
+            selectedDate = dateStr;
+            resetMealForm();
+            renderDailyView();
+        }
+
+        function changeDate(delta) {
+            const [y, m, d] = selectedDate.split('-').map(Number);
+            const dt = new Date(y, m - 1, d + delta);
+            const offset = dt.getTimezoneOffset() * 60000;
+            selectedDate = new Date(dt - offset).toISOString().split('T')[0];
+            resetMealForm();
+            renderDailyView();
+        }
+
+        function goToToday() {
+            selectedDate = getTodayStr();
+            resetMealForm();
+            renderDailyView();
+        }
+
+        function renderDailyView() {
+            document.getElementById('current-date-picker').value = selectedDate;
+            document.getElementById('formatted-date-label').textContent = formatDateGreek(selectedDate);
+
+            const dayData = ensureDayExists(selectedDate);
+
+            // Ενημέρωση κουμπιών κατάστασης
+            const statuses = ['on_track', 'off_day', 'off_track'];
+            statuses.forEach(st => {
+                const btn = document.getElementById(`status-btn-${st}`);
+                btn.className = 'status-pill px-3 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 ';
+                if (dayData.status === st) {
+                    if (st === 'on_track') btn.className += 'bg-emerald-600 text-white border-emerald-600 shadow-sm';
+                    if (st === 'off_day') btn.className += 'bg-purple-600 text-white border-purple-600 shadow-sm';
+                    if (st === 'off_track') btn.className += 'bg-rose-600 text-white border-rose-600 shadow-sm';
+                } else {
+                    btn.className += 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+                }
+            });
+
+            // Banner Μέρα OFF
+            const offBanner = document.getElementById('off-day-banner');
+            if (dayData.status === 'off_day') {
+                offBanner.classList.remove('hidden');
+            } else {
+                offBanner.classList.add('hidden');
+            }
+
+            // Σημειώσεις ημέρας
+            document.getElementById('daily-notes').value = dayData.notes || '';
+
+            // Ταξινόμηση γευμάτων ανά ώρα
+            const sortedMeals = [...dayData.meals].sort((a, b) => a.time.localeCompare(b.time));
+            document.getElementById('meal-count').textContent = sortedMeals.length;
+
+            // Υπολογισμός συνόλων
+            let totalCal = 0, totalPro = 0, totalCarb = 0, totalFat = 0;
+            sortedMeals.forEach(m => {
+                totalCal += Number(m.calories) || 0;
+                totalPro += Number(m.protein) || 0;
+                totalCarb += Number(m.carbs) || 0;
+                totalFat += Number(m.fat) || 0;
+            });
+
+            // Ενημέρωση καρτών & progress bars
+            updateMacroCard('calories', totalCal, appData.goals.calories, 'kcal');
+            updateMacroCard('protein', Math.round(totalPro * 10) / 10, appData.goals.protein, 'g');
+            updateMacroCard('carbs', Math.round(totalCarb * 10) / 10, appData.goals.carbs, 'g');
+            updateMacroCard('fat', Math.round(totalFat * 10) / 10, appData.goals.fat, 'g');
+
+            // Απόδοση λίστας γευμάτων
+            const listEl = document.getElementById('meals-list');
+            if (sortedMeals.length === 0) {
+                listEl.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-12 text-center text-slate-400">
+                        <i data-lucide="utensils-crossed" class="w-10 h-10 mb-2 opacity-40"></i>
+                        <p class="text-sm font-medium text-slate-500">Δεν έχουν καταγραφεί γεύματα για αυτή τη μέρα.</p>
+                        <p class="text-xs mt-1">Χρησιμοποίησε τη φόρμα αριστερά για να προσθέσεις το πρώτο σου γεύμα!</p>
+                    </div>
+                `;
+            } else {
+                listEl.innerHTML = sortedMeals.map(meal => `
+                    <div class="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 hover:bg-slate-50 transition flex items-center justify-between gap-3 group">
+                        <div class="flex items-start gap-3 min-w-0">
+                            <span class="px-2.5 py-1 bg-emerald-100 text-emerald-800 font-bold text-xs rounded-lg shrink-0 mt-0.5">
+                                ${meal.time}
+                            </span>
+                            <div class="min-w-0">
+                                <h4 class="font-semibold text-slate-800 text-sm truncate">${escapeHtml(meal.name)}</h4>
+                                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1">
+                                    <span class="font-bold text-slate-700">${meal.calories} kcal</span>
+                                    <span class="text-blue-600 font-medium">Π: ${meal.protein || 0}g</span>
+                                    <span class="text-amber-600 font-medium">Υ: ${meal.carbs || 0}g</span>
+                                    <span class="text-rose-600 font-medium">Λ: ${meal.fat || 0}g</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button onclick="editMeal('${meal.id}')" title="Επεξεργασία" class="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteMeal('${meal.id}')" title="Διαγραφή" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        function updateMacroCard(type, current, goal, unit) {
+            document.getElementById(`sum-${type}`).textContent = current;
+            document.getElementById(`goal-${type}-display`).textContent = goal;
+            
+            const pct = goal > 0 ? Math.min(100, Math.round((current / goal) * 100)) : 0;
+            const bar = document.getElementById(`bar-${type}`);
+            bar.style.width = `${pct}%`;
+
+            // Αν ξεπεράσει τον στόχο θερμίδων, αλλαγή χρώματος μπάρας
+            if (type === 'calories') {
+                if (current > goal) {
+                    bar.classList.remove('bg-emerald-500');
+                    bar.classList.add('bg-rose-500');
+                } else {
+                    bar.classList.add('bg-emerald-500');
+                    bar.classList.remove('bg-rose-500');
+                }
+            }
+
+            const diff = Math.round((goal - current) * 10) / 10;
+            const remEl = document.getElementById(`rem-${type}`);
+            if (diff >= 0) {
+                remEl.textContent = `Υπόλοιπο: ${diff} ${unit} (${pct}%)`;
+                remEl.className = 'text-xs text-slate-500 mt-2';
+            } else {
+                remEl.textContent = `Υπέρβαση: +${Math.abs(diff)} ${unit}`;
+                remEl.className = 'text-xs text-rose-600 font-semibold mt-2';
+            }
+        }
+
+        function handleMealSubmit(e) {
+            e.preventDefault();
+            const editId = document.getElementById('edit-meal-id').value;
+            const time = document.getElementById('meal-time').value;
+            const name = document.getElementById('meal-name').value.trim();
+            const calories = parseFloat(document.getElementById('meal-calories').value) || 0;
+            const protein = parseFloat(document.getElementById('meal-protein').value) || 0;
+            const carbs = parseFloat(document.getElementById('meal-carbs').value) || 0;
+            const fat = parseFloat(document.getElementById('meal-fat').value) || 0;
+
+            if (!name) return;
+
+            const dayData = ensureDayExists(selectedDate);
+
+            if (editId) {
+                const idx = dayData.meals.findIndex(m => m.id === editId);
+                if (idx !== -1) {
+                    dayData.meals[idx] = { id: editId, time, name, calories, protein, carbs, fat };
+                    showToast('Το γεύμα ενημερώθηκε!');
+                }
+            } else {
+                dayData.meals.push({
+                    id: 'm_' + Date.now(),
+                    time,
+                    name,
+                    calories,
+                    protein,
+                    carbs,
+                    fat
+                });
+                showToast('Το γεύμα προστέθηκε!');
+            }
+
+            saveData();
+            resetMealForm();
+            renderDailyView();
+        }
+
+        function editMeal(id) {
+            const dayData = ensureDayExists(selectedDate);
+            const meal = dayData.meals.find(m => m.id === id);
+            if (!meal) return;
+
+            document.getElementById('edit-meal-id').value = meal.id;
+            document.getElementById('meal-time').value = meal.time;
+            document.getElementById('meal-name').value = meal.name;
+            document.getElementById('meal-calories').value = meal.calories;
+            document.getElementById('meal-protein').value = meal.protein || '';
+            document.getElementById('meal-carbs').value = meal.carbs || '';
+            document.getElementById('meal-fat').value = meal.fat || '';
+
+            document.getElementById('meal-form-title').innerHTML = `<i data-lucide="pencil" class="w-5 h-5 text-blue-600"></i><span>Επεξεργασία Γεύματος</span>`;
+            document.getElementById('meal-submit-btn').innerHTML = `<i data-lucide="save" class="w-4 h-4"></i><span>Αποθήκευση Αλλαγών</span>`;
+            document.getElementById('cancel-edit-btn').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function resetMealForm() {
+            document.getElementById('meal-form').reset();
+            document.getElementById('edit-meal-id').value = '';
+            document.getElementById('meal-time').value = getCurrentTimeStr();
+            document.getElementById('meal-form-title').innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5 text-emerald-600"></i><span>Καταγραφή Γεύματος</span>`;
+            document.getElementById('meal-submit-btn').innerHTML = `<i data-lucide="check" class="w-4 h-4"></i><span>Προσθήκη στο Ημερολόγιο</span>`;
+            document.getElementById('cancel-edit-btn').classList.add('hidden');
+            lucide.createIcons();
+        }
+
+        function deleteMeal(id) {
+            openModal({
+                title: 'Διαγραφή Γεύματος',
+                message: 'Θέλεις σίγουρα να διαγράψεις αυτό το γεύμα από την καταγραφή;',
+                onConfirm: () => {
+                    const dayData = ensureDayExists(selectedDate);
+                    dayData.meals = dayData.meals.filter(m => m.id !== id);
+                    saveData();
+                    renderDailyView();
+                    showToast('Το γεύμα διαγράφηκε.', 'info');
+                }
+            });
+        }
+
+        function setDayStatus(status) {
+            const dayData = ensureDayExists(selectedDate);
+            // Αν πατήσει ξανά το ίδιο, το απενεργοποιεί
+            dayData.status = (dayData.status === status) ? null : status;
+            saveData();
+            renderDailyView();
+            
+            const labels = {
+                'on_track': 'Σημειώθηκε: Τηρήθηκε το πρόγραμμα!',
+                'off_day': 'Σημειώθηκε: Μέρα OFF!',
+                'off_track': 'Σημειώθηκε: Εκτός προγράμματος.'
+            };
+            if (dayData.status) showToast(labels[status]);
+        }
+
+        function saveDailyNotes() {
+            const dayData = ensureDayExists(selectedDate);
+            dayData.notes = document.getElementById('daily-notes').value;
+            saveData();
+            showToast('Τα σχόλια της ημέρας αποθηκεύτηκαν!');
+        }
+
+        // =====================================================================
+        // ΕΝΟΤΗΤΑ 2: ΕΒΔΟΜΑΔΙΑΙΟΣ ΥΠΟΛΟΓΙΣΜΟΣ
+        // =====================================================================
+        function getWeekDates(weekOffset = 0) {
+            const now = new Date();
+            const dayOfWeek = now.getDay(); // 0 = Κυριακή, 1 = Δευτέρα
+            const diffToMonday = (dayOfWeek === 0 ? -6 : 1 - dayOfWeek) + (weekOffset * 7);
+            
+            const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+            const dates = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+                const offset = d.getTimezoneOffset() * 60000;
+                dates.push(new Date(d - offset).toISOString().split('T')[0]);
+            }
+            return dates;
+        }
+
+        function changeWeek(delta) {
+            currentWeekOffset += delta;
+            renderWeeklyView();
+        }
+
+        function resetToCurrentWeek() {
+            currentWeekOffset = 0;
+            renderWeeklyView();
+        }
+
+        function renderWeeklyView() {
+            const weekDates = getWeekDates(currentWeekOffset);
+            document.getElementById('week-range-label').textContent = `${formatDateGreek(weekDates[0])}  —  ${formatDateGreek(weekDates[6])}`;
+
+            let sumCal = 0, sumPro = 0, sumCarb = 0;
+            let activeDaysCount = 0;
+            let onTrackCount = 0, offDayCount = 0, offTrackCount = 0;
+
+            const tbody = document.getElementById('weekly-table-body');
+            tbody.innerHTML = '';
+
+            weekDates.forEach(dateStr => {
+                const dData = appData.days[dateStr] || { meals: [], status: null };
+                let dCal = 0, dPro = 0, dCarb = 0, dFat = 0;
+                dData.meals.forEach(m => {
+                    dCal += Number(m.calories) || 0;
+                    dPro += Number(m.protein) || 0;
+                    dCarb += Number(m.carbs) || 0;
+                    dFat += Number(m.fat) || 0;
+                });
+
+                if (dData.meals.length > 0) {
+                    activeDaysCount++;
+                    sumCal += dCal;
+                    sumPro += dPro;
+                    sumCarb += dCarb;
+                }
+
+                if (dData.status === 'on_track') onTrackCount++;
+                if (dData.status === 'off_day') offDayCount++;
+                if (dData.status === 'off_track') offTrackCount++;
+
+                let statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs bg-slate-100 text-slate-500">Χωρίς σήμανση</span>`;
+                if (dData.status === 'on_track') statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs bg-emerald-100 text-emerald-700 font-semibold">Τηρήθηκε</span>`;
+                if (dData.status === 'off_day') statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs bg-purple-100 text-purple-700 font-semibold">Μέρα OFF</span>`;
+                if (dData.status === 'off_track') statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs bg-rose-100 text-rose-700 font-semibold">Εκτός</span>`;
+
+                const isToday = dateStr === getTodayStr();
+                const tr = document.createElement('tr');
+                tr.className = isToday ? 'bg-emerald-50/40' : 'hover:bg-slate-50';
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-medium text-slate-800">
+                        ${formatDateGreek(dateStr)}
+                        ${isToday ? '<span class="ml-1.5 text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded">Σήμερα</span>' : ''}
+                    </td>
+                    <td class="py-3 px-4">${statusBadge}</td>
+                    <td class="py-3 px-4 font-bold text-slate-700">${dCal} kcal</td>
+                    <td class="py-3 px-4 text-blue-600 font-medium">${Math.round(dPro)} g</td>
+                    <td class="py-3 px-4 text-amber-600 font-medium">${Math.round(dCarb)} g</td>
+                    <td class="py-3 px-4 text-rose-600 font-medium">${Math.round(dFat)} g</td>
+                    <td class="py-3 px-4 text-right">
+                        <button onclick="jumpToDate('${dateStr}')" class="text-xs font-semibold text-emerald-600 hover:underline">Προβολή</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            const divisor = activeDaysCount > 0 ? activeDaysCount : 1;
+            document.getElementById('week-total-cal').textContent = Math.round(sumCal);
+            document.getElementById('week-avg-cal').textContent = activeDaysCount > 0 ? Math.round(sumCal / divisor) : 0;
+
+            document.getElementById('week-total-pro').textContent = Math.round(sumPro);
+            document.getElementById('week-avg-pro').textContent = activeDaysCount > 0 ? Math.round(sumPro / divisor) : 0;
+
+            document.getElementById('week-total-carb').textContent = Math.round(sumCarb);
+            document.getElementById('week-avg-carb').textContent = activeDaysCount > 0 ? Math.round(sumCarb / divisor) : 0;
+
+            document.getElementById('week-ontrack-count').textContent = onTrackCount;
+            document.getElementById('week-offday-count').textContent = offDayCount;
+            document.getElementById('week-offtrack-count').textContent = offTrackCount;
+        }
+
+        function jumpToDate(dateStr) {
+            selectedDate = dateStr;
+            switchTab('daily');
+        }
+
+        // =====================================================================
+        // ΕΝΟΤΗΤΑ 3: ΜΕΤΡΗΤΗΣ ΑΠΟΧΗΣ (STREAKS)
+        // =====================================================================
+        function calculateStreakDuration(startDateIso) {
+            const start = new Date(startDateIso);
+            const now = new Date();
+            let diffMs = now - start;
+            if (diffMs < 0) diffMs = 0;
+
+            const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
+            const days = Math.floor(totalHours / 24);
+            const hours = totalHours % 24;
+            return { days, hours };
+        }
+
+        function renderStreaksView() {
+            const grid = document.getElementById('streaks-grid');
+            if (appData.streaks.length === 0) {
+                grid.innerHTML = `<p class="text-sm text-slate-500 col-span-full text-center py-8">Δεν υπάρχουν καταχωρημένα είδη αποχής. Πρόσθεσε ένα παραπάνω!</p>`;
+                return;
+            }
+
+            grid.innerHTML = appData.streaks.map(st => {
+                const { days, hours } = calculateStreakDuration(st.startDate);
+                const startFormatted = new Date(st.startDate).toLocaleDateString('el-GR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                
+                // Χρωματική επιβράβευση ανάλογα με τις ημέρες
+                let badgeColor = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                if (days >= 30) badgeColor = 'bg-amber-50 text-amber-700 border-amber-300';
+                else if (days >= 7) badgeColor = 'bg-teal-50 text-teal-700 border-teal-200';
+
+                return `
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between gap-4">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <h3 class="text-base font-bold text-slate-800">${escapeHtml(st.name)}</h3>
+                                <button onclick="deleteStreak('${st.id}')" title="Διαγραφή κατηγορίας" class="text-slate-300 hover:text-rose-500 transition">
+                                    <i data-lucide="x" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-0.5">Αποχή από: ${startFormatted}</p>
+
+                            <div class="mt-4 p-4 rounded-xl border ${badgeColor} text-center">
+                                <div class="flex items-baseline justify-center gap-1.5">
+                                    <span class="text-3xl font-extrabold">${days}</span>
+                                    <span class="text-sm font-semibold">${days === 1 ? 'ημέρα' : 'ημέρες'}</span>
+                                    <span class="text-lg font-bold ml-1">${hours}</span>
+                                    <span class="text-xs font-medium">${hours === 1 ? 'ώρα' : 'ώρες'}</span>
+                                </div>
+                                <p class="text-[11px] opacity-80 mt-1">Συνεχόμενη αποχή!</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                            <button onclick="setStreakCustomDate('${st.id}')" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Ημερομηνία
+                            </button>
+                            <button onclick="resetStreak('${st.id}')" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Έφαγα (Reset)
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function addNewStreak(e) {
+            e.preventDefault();
+            const input = document.getElementById('new-streak-name');
+            const name = input.value.trim();
+            if (!name) return;
+
+            appData.streaks.push({
+                id: 's_' + Date.now(),
+                name,
+                startDate: new Date().toISOString()
+            });
+            input.value = '';
+            saveData();
+            renderStreaksView();
+            showToast(`Προστέθηκε παρακολούθηση αποχής: ${name}`);
+        }
+
+        function resetStreak(id) {
+            const item = appData.streaks.find(s => s.id === id);
+            if (!item) return;
+
+            openModal({
+                title: `Μηδενισμός Αποχής (${item.name})`,
+                message: 'Έφαγες αυτό το είδος σήμερα; Ο μετρητής θα μηδενιστεί και θα ξεκινήσει ξανά από τώρα.',
+                onConfirm: () => {
+                    item.startDate = new Date().toISOString();
+                    saveData();
+                    renderStreaksView();
+                    showToast('Ο μετρητής μηδενίστηκε. Πάμε ξανά δυνατά!', 'info');
+                }
+            });
+        }
+
+        function setStreakCustomDate(id) {
+            const item = appData.streaks.find(s => s.id === id);
+            if (!item) return;
+
+            const dt = new Date(item.startDate);
+            const offset = dt.getTimezoneOffset() * 60000;
+            const localIso = new Date(dt - offset).toISOString().slice(0, 16);
+
+            openModal({
+                title: `Ημερομηνία Έναρξης (${item.name})`,
+                message: 'Επίλεξε πότε έφαγες τελευταία φορά αυτό το είδος:',
+                showDateInput: true,
+                defaultDateValue: localIso,
+                onConfirm: (val) => {
+                    if (val) {
+                        item.startDate = new Date(val).toISOString();
+                        saveData();
+                        renderStreaksView();
+                        showToast('Η ημερομηνία αποχής ενημερώθηκε!');
+                    }
+                }
+            });
+        }
+
+        function deleteStreak(id) {
+            openModal({
+                title: 'Διαγραφή Κατηγορίας',
+                message: 'Θέλεις να αφαιρέσεις αυτή την κατηγορία από τη λίστα αποχής;',
+                onConfirm: () => {
+                    appData.streaks = appData.streaks.filter(s => s.id !== id);
+                    saveData();
+                    renderStreaksView();
+                    showToast('Η κατηγορία διαγράφηκε.', 'info');
+                }
+            });
+        }
+
+        // =====================================================================
+        // ΕΝΟΤΗΤΑ 4: ΜΗΝΙΑΙΟ ΠΛΑΝΟ, ΣΤΟΧΟΣ ΚΙΛΩΝ & ΓΕΝΙΚΟ ΠΡΟΓΡΑΜΜΑ
+        // =====================================================================
+        function renderMonthlyView() {
+            // 1. Βάρος & Πρόοδος
+            const { start, current, target, history } = appData.weight;
+            document.getElementById('disp-start-weight').textContent = start;
+            document.getElementById('disp-current-weight').textContent = current;
+            document.getElementById('disp-target-weight').textContent = target;
+
+            document.getElementById('input-start-weight').value = start;
+            document.getElementById('input-current-weight').value = current;
+            document.getElementById('input-target-weight').value = target;
+
+            const totalToLose = start - target;
+            const lostSoFar = start - current;
+            let pct = 0;
+
+            if (totalToLose > 0) {
+                pct = Math.max(0, Math.min(100, Math.round((lostSoFar / totalToLose) * 100)));
+                const remaining = Math.round((current - target) * 10) / 10;
+                document.getElementById('weight-diff-text').textContent = remaining > 0 
+                    ? `Απομένουν ${remaining} kg για τον στόχο` 
+                    : `Συγχαρητήρια! Έφτασες τον στόχο σου!`;
+            } else if (totalToLose < 0) {
+                // Περίπτωση αύξησης βάρους
+                const totalToGain = target - start;
+                const gainedSoFar = current - start;
+                pct = Math.max(0, Math.min(100, Math.round((gainedSoFar / totalToGain) * 100)));
+                const remaining = Math.round((target - current) * 10) / 10;
+                document.getElementById('weight-diff-text').textContent = remaining > 0 
+                    ? `Απομένουν +${remaining} kg για τον στόχο` 
+                    : `Συγχαρητήρια! Έφτασες τον στόχο σου!`;
+            } else {
+                pct = 100;
+                document.getElementById('weight-diff-text').textContent = 'Στόχος συντήρησης βάρους';
+            }
+
+            document.getElementById('weight-percent-text').textContent = `${pct}%`;
+            document.getElementById('weight-progress-bar').style.width = `${pct}%`;
+
+            // Ιστορικό ζυγίσεων
+            const histEl = document.getElementById('weight-history-list');
+            if (!history || history.length === 0) {
+                histEl.innerHTML = `<span class="text-xs text-slate-400">Δεν υπάρχουν ακόμα καταγεγραμμένες ζυγίσεις.</span>`;
+            } else {
+                histEl.innerHTML = [...history].reverse().slice(0, 10).map(item => `
+                    <span class="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-medium">
+                        ${item.date.split('-').reverse().join('/')}: <strong>${item.weight}kg</strong>
+                    </span>
+                `).join('');
+            }
+
+            // 2. Ημερήσιοι Στόχοι Macros
+            document.getElementById('goal-cal-input').value = appData.goals.calories;
+            document.getElementById('goal-pro-input').value = appData.goals.protein;
+            document.getElementById('goal-carb-input').value = appData.goals.carbs;
+            document.getElementById('goal-fat-input').value = appData.goals.fat;
+
+            // 3. Γενικό Πρόγραμμα Διατροφής
+            document.getElementById('master-diet-plan').value = appData.masterPlan || '';
+
+            // 4. Μηνιαίο Ημερολόγιο
+            renderMonthlyCalendar();
+        }
+
+        function saveWeightSettings(e) {
+            e.preventDefault();
+            const start = parseFloat(document.getElementById('input-start-weight').value);
+            const current = parseFloat(document.getElementById('input-current-weight').value);
+            const target = parseFloat(document.getElementById('input-target-weight').value);
+
+            appData.weight.start = start;
+            appData.weight.current = current;
+            appData.weight.target = target;
+
+            const today = getTodayStr();
+            const existingIdx = appData.weight.history.findIndex(h => h.date === today);
+            if (existingIdx !== -1) {
+                appData.weight.history[existingIdx].weight = current;
+            } else {
+                appData.weight.history.push({ date: today, weight: current });
+            }
+
+            saveData();
+            renderMonthlyView();
+            showToast('Το βάρος και η ζύγιση αποθηκεύτηκαν!');
+        }
+
+        function saveMacroGoals(e) {
+            e.preventDefault();
+            appData.goals.calories = parseInt(document.getElementById('goal-cal-input').value) || 2000;
+            appData.goals.protein = parseInt(document.getElementById('goal-pro-input').value) || 150;
+            appData.goals.carbs = parseInt(document.getElementById('goal-carb-input').value) || 200;
+            appData.goals.fat = parseInt(document.getElementById('goal-fat-input').value) || 65;
+
+            saveData();
+            showToast('Οι ημερήσιοι στόχοι ενημερώθηκαν!');
+        }
+
+        function saveMasterPlan() {
+            appData.masterPlan = document.getElementById('master-diet-plan').value;
+            saveData();
+            showToast('Το βασικό πρόγραμμα διατροφής αποθηκεύτηκε!');
+        }
+
+        function changeMonth(delta) {
+            currentCalendarDate = new Date(currentCalendarDate.getFullYear(), currentCalendarDate.getMonth() + delta, 1);
+            renderMonthlyCalendar();
+        }
+
+        function renderMonthlyCalendar() {
+            const year = currentCalendarDate.getFullYear();
+            const month = currentCalendarDate.getMonth();
+            const monthNames = ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'];
+            
+            document.getElementById('calendar-month-year').textContent = `${monthNames[month]} ${year}`;
+
+            const firstDay = new Date(year, month, 1).getDay(); // 0=Κυρ, 1=Δευ
+            const startOffset = firstDay === 0 ? 6 : firstDay - 1; // Μετατροπή ώστε Δευτέρα=0
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            const grid = document.getElementById('monthly-calendar-grid');
+            grid.innerHTML = '';
+
+            let onTrackCount = 0, offDayCount = 0, offTrackCount = 0;
+
+            // Κενά κελιά πριν την 1η του μήνα
+            for (let i = 0; i < startOffset; i++) {
+                grid.innerHTML += `<div class="h-20 sm:h-24 rounded-xl bg-slate-50/50"></div>`;
+            }
+
+            const todayStr = getTodayStr();
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const mStr = String(month + 1).padStart(2, '0');
+                const dStr = String(day).padStart(2, '0');
+                const dateStr = `${year}-${mStr}-${dStr}`;
+
+                const dayData = appData.days[dateStr];
+                let totalCal = 0;
+                if (dayData && dayData.meals) {
+                    dayData.meals.forEach(m => totalCal += Number(m.calories) || 0);
+                }
+
+                let cellStyle = 'bg-slate-50 border-slate-200 text-slate-700 hover:border-emerald-400';
+                let badge = '';
+
+                if (dayData && dayData.status === 'on_track') {
+                    cellStyle = 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100';
+                    badge = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span>`;
+                    onTrackCount++;
+                } else if (dayData && dayData.status === 'off_day') {
+                    cellStyle = 'bg-purple-50 border-purple-300 text-purple-900 hover:bg-purple-100';
+                    badge = `<span class="text-[10px] font-bold bg-purple-600 text-white px-1 rounded">OFF</span>`;
+                    offDayCount++;
+                } else if (dayData && dayData.status === 'off_track') {
+                    cellStyle = 'bg-rose-50 border-rose-300 text-rose-900 hover:bg-rose-100';
+                    badge = `<span class="w-2 h-2 rounded-full bg-rose-500"></span>`;
+                    offTrackCount++;
+                }
+
+                const todayRing = dateStr === todayStr ? 'ring-2 ring-emerald-500' : '';
+                const hasNotes = dayData && dayData.notes && dayData.notes.trim().length > 0;
+
+                grid.innerHTML += `
+                    <div onclick="jumpToDate('${dateStr}')" class="h-20 sm:h-24 p-2 rounded-xl border ${cellStyle} ${todayRing} cursor-pointer transition flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs sm:text-sm font-bold">${day}</span>
+                            <div class="flex items-center gap-1">
+                                ${hasNotes ? '<i data-lucide="message-square" class="w-3 h-3 opacity-60"></i>' : ''}
+                                ${badge}
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            ${totalCal > 0 
+                                ? `<span class="text-[11px] sm:text-xs font-semibold block truncate">${totalCal} kcal</span>` 
+                                : `<span class="text-[10px] text-slate-400 hidden sm:inline">-</span>`
+                            }
+                        </div>
+                    </div>
+                `;
+            }
+
+            document.getElementById('month-stat-ontrack').textContent = onTrackCount;
+            document.getElementById('month-stat-offday').textContent = offDayCount;
+            document.getElementById('month-stat-offtrack').textContent = offTrackCount;
+
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // ΕΝΟΤΗΤΑ 5: BACKUP (EXPORT / IMPORT JSON)
+        // =====================================================================
+        function exportData() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `MyDietPlan_Backup_${getTodayStr()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showToast('Το αντίγραφο ασφαλείας κατέβηκε!');
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported && typeof imported === 'object' && imported.days) {
+                        appData = {
+                            ...defaultData,
+                            ...imported
+                        };
+                        saveData();
+                        renderDailyView();
+                        renderWeeklyView();
+                        renderStreaksView();
+                        renderMonthlyView();
+                        showToast('Τα δεδομένα επαναφέρθηκαν επιτυχώς!');
+                    } else {
+                        showToast('Μη έγκυρο αρχείο αντιγράφου ασφαλείας.', 'error');
+                    }
+                } catch (err) {
+                    showToast('Σφάλμα κατά την ανάγνωση του αρχείου.', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // --- ΑΣΦΑΛΕΙΑ HTML ---
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // --- ΕΚΚΙΝΗΣΗ ΕΦΑΡΜΟΓΗΣ ---
+        window.onload = function() {
+            document.getElementById('meal-time').value = getCurrentTimeStr();
+            renderDailyView();
+            lucide.createIcons();
+
+            // Αυτόματη ανανέωση των ωρών αποχής κάθε λεπτό
+            setInterval(() => {
+                if (!document.getElementById('view-streaks').classList.contains('hidden')) {
+                    renderStreaksView();
+                }
+            }, 60000);
+        };
+    </script>
+</body>
+</html>
